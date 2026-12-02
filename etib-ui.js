@@ -66,25 +66,43 @@ if(list&&sf){
 
 /* итоговый отчёт: плашка сверху, экран заполнения, черновик */
 (function(){
-var DK='etib-report-draft',KEEP=['r-t','r-name'],RK='etib-region';
-/* строки отчёта региона: Добби кладёт их в ссылку своей кнопки «Открыть сайт отчёта»
-   (?r=1&a=2=4,1=2&f=1&off=rk,bs&x=minus:ЗП) — сайт запоминает и показывает только их. Ссылки не было — прежний вид. */
+var DK='etib-report-draft',KEEP=['r-t','r-name'];
+/* строки отчёта региона берутся у Добби: при каждом открытии отчёта сайт спрашивает его сервер (DOBBY+'/site/regions'),
+   поэтому изменения в регионе видны сразу, откуда бы ни открыли сайт (Telegram, Safari, значок «Домой»).
+   Регион выбирают один раз в «Кто заполняет»; кнопка Добби «Открыть сайт отчёта» подставляет его сама (?reg=…).
+   Регион не выбран — прежний вид формы. */
+var RID='etib-region-id',RL='etib-regions',RK='etib-region';
+/* сервер Добби (тот же, что у CRM); переехал — поменять здесь и в Content-Security-Policy страниц (connect-src) */
+var DOBBY='https://9-247-54-124.sslip.io';
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null}
+function lsj(k){try{return JSON.parse(ls(k)||'null')}catch(e){return null}}
 var STD={'r-e':'expense','r-ed':'expense','r-p':'promo','r-i':'collection','r-id':'collection','r-bs':'bs','r-rk':'rk','r-o':'single','r-c':'consult'};
 var ACT={minus:1,plus:1,count:1};
-function regParse(q){if(q.get('r')!=='1')return null;var list=function(k){return(q.get(k)||'').split(',').map(function(x){return x.trim()}).filter(Boolean).slice(0,20)};
- return{a:list('a').map(function(x){return x.toLowerCase()}),f:q.get('f')==='1',off:list('off'),
-  x:q.getAll('x').slice(0,10).map(function(v){var i=v.indexOf(':'),a=v.slice(0,i);return ACT[a]?{a:a,t:v.slice(i+1).trim().slice(0,40)}:null}).filter(function(x){return x&&x.t})}}
-var REG=null,FROM_DOBBY=false;
-try{var q0=new URLSearchParams(location.search),r0=regParse(q0);
- if(r0){REG=r0;FROM_DOBBY=true;localStorage.setItem(RK,JSON.stringify(r0));['r','a','f','off','x'].forEach(function(k){q0.delete(k)});
-  history.replaceState(null,'',location.pathname+(String(q0)?'?'+q0:'')+location.hash)}
- else{var r1=JSON.parse(localStorage.getItem(RK)||'null');if(r1&&Array.isArray(r1.a)&&Array.isArray(r1.off)&&Array.isArray(r1.x))REG=r1}}catch(e){}
+function strs(a,n,m){return(Array.isArray(a)?a:[]).filter(function(x){return typeof x==='string'&&x.trim()}).map(function(x){return x.trim().slice(0,m||40)}).slice(0,n||20)}
+/* строки региона от Добби (или из ссылки) -> {a,f,off,x}; мусор отбрасывается */
+function regClean(r){if(!r||typeof r!=='object')return null;
+ return{a:strs(r.a).map(function(x){return x.toLowerCase()}),f:!!r.f,off:strs(r.off),
+  x:(Array.isArray(r.x)?r.x:[]).slice(0,10).map(function(v){return v&&ACT[v.a]&&typeof v.t==='string'&&v.t.trim()?{a:v.a,t:v.t.trim().slice(0,40)}:null}).filter(Boolean)}}
+function regParse(q){if(q.get('r')!=='1')return null;var list=function(k){return(q.get(k)||'').split(',')};
+ return regClean({a:list('a'),f:q.get('f')==='1',off:list('off'),x:q.getAll('x').map(function(v){var i=v.indexOf(':');return{a:v.slice(0,i),t:v.slice(i+1)}})})}
+var FROM_DOBBY=false;
+try{var q0=new URLSearchParams(location.search),reg0=q0.get('reg'),r0=regParse(q0);
+ if(reg0&&/^[\w-]{4,40}$/.test(reg0)){FROM_DOBBY=true;ls(RID,reg0);if(r0)ls(RK,JSON.stringify({id:reg0,r:r0}))}
+ if(reg0||r0){['reg','r','a','f','off','x'].forEach(function(k){q0.delete(k)});
+  history.replaceState(null,'',location.pathname+(String(q0)?'?'+q0:'')+location.hash)}}catch(e){}
+function regions(){var c=lsj(RL);return c&&Array.isArray(c.list)?c.list:[]}
+function regionId(){return ls(RID)||''}
+/* строки выбранного региона: из свежего списка Добби, пока его нет — из ссылки кнопки */
+function regNow(){var id=regionId();if(!id)return null;var e=regions().filter(function(x){return x&&x.id===id})[0];
+ if(e)return regClean(e);var k=lsj(RK);return k&&k.id===id?regClean(k.r):null}
 /* подпись акции — как у Добби: «Акция», «Акция 2=4», своё название с большой буквы */
 function pLabel(k){if(!k||k==='акция')return'Акция';if(/^\d+=\d+$/.test(k))return'Акция '+k;return k.charAt(0).toUpperCase()+k.slice(1)}
-var PROMOS=REG&&REG.a.length?REG.a:null,OWN=REG?REG.x:[];
+var REG,PROMOS,OWN,F,VOLS,IDS,OPT,SIG='';
 function isOff(id){return!!(REG&&STD[id]&&REG.off.indexOf(STD[id])>=0)}
-var F=[
+function setup(){REG=regNow();PROMOS=REG&&REG.a.length?REG.a:null;OWN=REG?REG.x:[];
+ SIG=JSON.stringify([regionId(),REG,regions().map(function(x){return[x.id,x.city]})]);
+ F=[
  ['h','Кто заполняет'],
  ['r-t','Торговая точка','t'],['r-name','ФИО','t','name'],
  ['h','Касса'],
@@ -99,22 +117,31 @@ var F=[
  /* остаток флаконов на точке: необязательно, заполняют, если директор включил в регионе; пусто — строки в отчёте нет */
  ['h','Остаток флаконов (если просит директор)'],
  ['r-v15','15 мл','n','','шт'],['r-v30','30 мл','n','','шт'],['r-v50','50 мл','n','','шт'],['r-v100','100 мл','n','','шт']
-];
-if(PROMOS){var ai=F.findIndex(function(f){return f[0]==='r-a'});F.splice.apply(F,[ai,1].concat(PROMOS.map(function(k){return['r-a:'+k,pLabel(k),'n']})))}
-if(REG&&!REG.f){var vi=F.findIndex(function(f){return f[0]==='h'&&/^Остаток флаконов/.test(f[1])});F=F.slice(0,vi)}
-if(OWN.length)F=F.concat([['h','Строки региона']],OWN.map(function(x){return['r-x:'+x.t,x.t,'n','',x.a==='minus'?'вычитается из кассы':x.a==='plus'?'прибавляется к кассе':'']}));
-F=F.filter(function(f){return!isOff(f[0])});
-var VOLS=[['r-v15','15'],['r-v30','30'],['r-v50','50'],['r-v100','100']];
-if(REG&&!REG.f)VOLS=[];
-var IDS=F.filter(function(f){return f[0]!=='h'}).map(function(f){return f[0]});
+ ];
+ if(PROMOS){var ai=F.findIndex(function(f){return f[0]==='r-a'});F.splice.apply(F,[ai,1].concat(PROMOS.map(function(k){return['r-a:'+k,pLabel(k),'n']})))}
+ if(REG&&!REG.f){var vi=F.findIndex(function(f){return f[0]==='h'&&/^Остаток флаконов/.test(f[1])});F=F.slice(0,vi)}
+ if(OWN.length)F=F.concat([['h','Строки региона']],OWN.map(function(x){return['r-x:'+x.t,x.t,'n','',x.a==='minus'?'вычитается из кассы':x.a==='plus'?'прибавляется к кассе':'']}));
+ F=F.filter(function(f){return!isOff(f[0])});
+ VOLS=REG&&!REG.f?[]:[['r-v15','15'],['r-v30','30'],['r-v50','50'],['r-v100','100']];
+ IDS=F.filter(function(f){return f[0]!=='h'}).map(function(f){return f[0]});
+ OPT=[['r-t','торговая точка'],['r-name','ФИО'],['r-e','расход'],['r-p','промо'],['r-i','инкассация'],['r-bs','БС'],['r-rk','Р/К'],['r-a','акция'],['r-o','одиночные'],['r-c','консультации'],['r-d','доп']]
+  .filter(function(x){return IDS.indexOf(x[0])>=0})}
+setup();
+/* свежие строки регионов у Добби; не ответил за 6 с (нет сети, сервер занят) — остаётся то, что запомнено */
+var loading=null;
+function refresh(){if(loading||typeof fetch!=='function')return loading;
+ var api=DOBBY,ctl=typeof AbortController==='function'?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},6000);
+ loading=fetch(api+'/site/regions',{cache:'no-store',credentials:'omit',signal:ctl?ctl.signal:undefined}).then(function(r){return r.ok?r.json():null})
+  .then(function(d){if(d&&Array.isArray(d.regions)){var list=d.regions.filter(function(x){return x&&typeof x.id==='string'&&typeof x.city==='string'}).slice(0,200)
+   .map(function(x){var c=regClean(x);c.id=x.id;c.city=x.city.slice(0,60);return c});ls(RL,JSON.stringify({list:list,t:Date.now()}));relayout()}})
+  .catch(function(){}).then(function(){clearTimeout(tm);loading=null});
+ return loading}
 function today(){return new Date().toLocaleDateString('ru-RU')}
 /* смайлик дня: у всех отчётов за один день один и тот же, каждый день другой — так видно, что отчёт собран на сайте */
 var EMO=['🦊','🐝','🌵','🍉','🦋','🐙','🍒','🌻','🐳','🍋','🦉','🍄','🐢','🌈','🍓','🐬','🌙','🦄','🍀','🐞','🥥','🦜','🍇','🐧','🌷','🦔','🍑','🐌','🌶️','🦩','🍐','🐠','🥝','🦀','🌰','🐿️','🫐','🦭','🌼','🐊','🍍','🦚','🥨','🐨','🍁'];
 function emoDay(){var d=new Date(),k='etib'+d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(),h=2166136261;for(var i=0;i<k.length;i++){h^=k.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return EMO[h%EMO.length]}
 /* без этих граф отчёт не копируется (б/н считается сам: факт − нал) */
 var REQ=[['r-m','остаток на утро'],['r-pl','план'],['r-f','факт'],['r-n','нал']];
-var OPT=[['r-t','торговая точка'],['r-name','ФИО'],['r-e','расход'],['r-p','промо'],['r-i','инкассация'],['r-bs','БС'],['r-rk','Р/К'],['r-a','акция'],['r-o','одиночные'],['r-c','консультации'],['r-d','доп']]
- .filter(function(x){return IDS.indexOf(x[0])>=0});
 function empty(id){return String(val(id)).trim()===''}
 function hm(){return new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
 function rub(n){n=Math.round((n+Number.EPSILON)*100)/100;return n.toLocaleString('ru-RU',{minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2})+' ₽'}
@@ -124,7 +151,7 @@ function hasDraft(){var o=load();return!!o&&o.d===today()&&IDS.some(function(id)
 var root=null,inp={};
 function val(id){if(IDS.indexOf(id)<0)return'';return inp[id]?inp[id].value:(cur()[id]||'')}
 function num(id){return parseFloat(val(id))||0}
-function save(){if(!root)return;var o={d:today(),t:hm()};IDS.forEach(function(id){o[id]=inp[id].value});
+function save(){if(!root)return;var p=load(),o=p&&p.d===today()?Object.assign({},p):{};o.d=today();o.t=hm();/* поля другого региона не теряются */IDS.forEach(function(id){o[id]=inp[id].value});
  try{localStorage.setItem(DK,JSON.stringify(o));note('Черновик сохранён · '+o.t)}catch(e){note('Черновик не сохраняется: память браузера недоступна')}paintBar()}
 function note(t){if(root)root.querySelector('.rp-top small').textContent=t}
 function text(){var m=num('r-m'),f=num('r-f'),n=num('r-n'),e=num('r-e'),p=num('r-p'),i=num('r-i');
@@ -151,18 +178,31 @@ function calc(){var r=text(),w=[],miss=REQ.filter(function(x){return empty(x[0])
  if(miss.length)w.unshift('Чтобы скопировать отчёт, заполни: '+miss.map(function(x){return x[1]}).join(', ')+'.');
  else if(rest.length)w.push('Не заполнено: '+rest.map(function(x){return x[1]}).join(', ')+'.');
  root.querySelector('.rp-warn').textContent=w.join(' ')}
+function regSelect(){var list=regions(),id=regionId();if(!list.length&&!id)return'';
+ var known=list.some(function(o){return o.id===id});
+ return'<div class="rp-f w2"><label for="rp-reg">Регион</label><select id="rp-reg" class="rp-sel">'
+  +'<option value="">Не выбран — обычный отчёт</option>'
+  +(id&&!known?'<option value="'+esc(id)+'" selected>'+(REG?'Регион из кнопки Добби':'Регион не найден — выберите заново')+'</option>':'')
+  +list.map(function(o){return'<option value="'+esc(o.id)+'"'+(o.id===id?' selected':'')+'>'+esc(o.city)+'</option>'}).join('')
+  +'</select><small>Строки отчёта — как в чате региона, Добби присылает их сам</small></div>'}
+/* строки региона поменялись (выбрали регион, Добби прислал свежие) — форма собирается заново, числа остаются */
+function relayout(){var old=SIG;if(root)save();setup();if(SIG===old||!root)return;
+ var shown=!root.hidden,top=root.querySelector('.rp-body').scrollTop,a=document.activeElement,fk=a&&root.contains(a)?a.id:'';
+ root.remove();root=null;inp={};build();fill();
+ if(shown){root.hidden=false;root.querySelector('.rp-body').scrollTop=top;var el=fk&&document.getElementById(fk);if(el)el.focus()}}
 var SVG_X='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 function build(){
  root=document.createElement('div');root.className='rp';root.hidden=true;root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Итоговый отчёт');
  var h='<div class="rp-top"><div><h2>Итоговый отчёт</h2><small></small></div><button type="button" class="rp-x" aria-label="Свернуть отчёт (черновик сохранится)">'+SVG_X+'</button></div><div class="rp-body"><div class="rp-in">',open=false;
  F.forEach(function(f){
-  if(f[0]==='h'){if(open)h+='</div>';h+='<div class="rp-h">'+f[1]+'</div><div class="rp-g">';open=true;return}
+  if(f[0]==='h'){if(open)h+='</div>';h+='<div class="rp-h">'+f[1]+'</div><div class="rp-g">';open=true;if(f[1]==='Кто заполняет')h+=regSelect();return}
   var id=f[0],t=f[2]==='t';
   h+='<div class="rp-f'+(f[5]?' '+f[5]:'')+'"><label for="rp-'+esc(id)+'">'+esc(f[1])+'</label><input id="rp-'+esc(id)+'" data-k="'+esc(id)+'" '+(t?'type="text" autocomplete="'+(f[3]||'off')+'"':'type="number" step="any" inputmode="decimal"')+' enterkeyhint="next"'+(f[6]?' placeholder="'+f[6]+'"':'')+'>'+(f[4]?'<small>'+f[4]+'</small>':'')+'</div>'});
  h+='</div></div></div><div class="rp-bar"><div class="rp-sum"></div><div class="rp-warn"></div><div class="rp-btns"><button type="button" class="main" data-a="copy">Скопировать отчёт</button><button type="button" data-a="clr">Очистить</button></div></div>';
  root.innerHTML=h;document.body.appendChild(root);
  IDS.forEach(function(id){var el=root.querySelector('[data-k="'+CSS.escape(id)+'"]');inp[id]=el;el.addEventListener('input',function(){calc();save()})});
  root.querySelector('.rp-x').onclick=close;
+ var sel=root.querySelector('#rp-reg');if(sel)sel.addEventListener('change',function(){ls(RID,sel.value||null);relayout()});
  root.querySelector('[data-a="copy"]').onclick=function(ev){var b=ev.currentTarget;if(REQ.some(function(x){return empty(x[0])})){calc();return}var t=text().text;
   function ok(m){b.textContent=m;setTimeout(function(){b.textContent='Скопировать отчёт'},1800)}
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){ok('Скопировано')},fb)}else fb();
@@ -172,7 +212,7 @@ function build(){
 }
 function fill(){var c=cur();IDS.forEach(function(id){inp[id].value=c[id]!=null?c[id]:''});calc();
  var o=load();note(hasDraft()?'Черновик за сегодня'+(o&&o.t?' · '+o.t:''):'Черновик сохраняется сам')}
-function open(){if(!root)build();fill();root.hidden=false;document.documentElement.style.overflow='hidden';root.querySelector('.rp-body').scrollTop=0}
+function open(){if(!root)build();fill();root.hidden=false;document.documentElement.style.overflow='hidden';root.querySelector('.rp-body').scrollTop=0;refresh()}
 function close(){if(!root||root.hidden)return;save();root.hidden=true;document.documentElement.style.overflow='';paintBar()}
 function paintBar(){var b=document.getElementById('rrep');if(!b)return;var d=hasDraft();
  b.textContent=d?'Продолжить итоговый отчёт · черновик':'Открыть итоговый отчёт';
