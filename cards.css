@@ -47,3 +47,11 @@
 .cardbtn{font-size:14px;white-space:nowrap;padding:8px 12px;background:color-mix(in srgb,var(--cc,#7a2e3f) 80%,#000)}
 .newtog{margin-top:8px}
 .newtog[aria-pressed="true"]{background:#8a5a12;color:#fff;border-color:#8a5a12}
+/* защита фото: водяной знак поверх флаконов и карточек (попадает в любой скриншот), без «сохранить как» */
+:root{--wm:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='96'%3E%3Ctext x='75' y='54' text-anchor='middle' transform='rotate(-26 75 48)' font-family='Arial,Helvetica,sans-serif' font-size='14' font-weight='800' letter-spacing='2.5' fill='%23ffffff' fill-opacity='.4' stroke='%23000000' stroke-opacity='.16' stroke-width='.6'%3EETIB PARFUM%3C/text%3E%3C/svg%3E")}
+.art::after,#dZoom::after,#dCard::after,#dTip::after{content:"";position:absolute;inset:0;z-index:30;background:var(--wm) 0 0/150px 96px repeat;pointer-events:none}
+#dCard::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='96'%3E%3Ctext x='75' y='54' text-anchor='middle' transform='rotate(-26 75 48)' font-family='Arial,Helvetica,sans-serif' font-size='14' font-weight='800' letter-spacing='2.5' fill='%23707070' fill-opacity='.30' stroke='%23ffffff' stroke-opacity='.3' stroke-width='.6'%3EETIB PARFUM%3C/text%3E%3C/svg%3E");border-radius:inherit}
+img,svg{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+@media print{body{display:none!important}}
+/* текст в карточках не обрезается */
+.card .body h3,.card .grp,.card .cat,.card .pron,.cmp-hit span,.nc-info p,.nc-box p,.nc-pyr p,.nc-top h2{overflow-wrap:anywhere}
