@@ -1,0 +1,8 @@
+# Служебные файлы не публикуются на сайте
+exclude:
+  - build_helper.py
+  - README.md
+  - SECURITY.md
+  - .claude
+  - .github
+  - node_modules
