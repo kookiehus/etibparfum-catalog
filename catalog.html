@@ -402,7 +402,7 @@ const pTol=n=>n<=3?0:n<=5?1:n<=8?2:3;
 /* ---- данные ---- */
 const gName=k=>k.slice(k.indexOf('|')+1),gSec=k=>k.slice(0,k.indexOf('|'));
 let uid=0,admin=false;
-const prep=d=>{d.id=d.id||++uid;d.nm=d.name.replace(/\s*-\s*unisex$/i,'');d.fam=d.families||[];d.fn=[...new Set(d.fam.map(gName))];d.kw=d.kw||'';d.nh=norm(d.nm+' '+d.kw);d.hay=norm(d.nm+' | '+d.composition+' | '+d.fn.join(' ')+' | '+d.kw+' | '+d.number);d.nw=(norm(d.nm+' '+d.kw).match(/[a-zа-я0-9]+/g)||[]).map(w=>[latin(w),sk(w,0),sk(w,1),pk(w)]);d.nts=d.composition.split(',').map(x=>norm(x.trim())).filter(Boolean);d.cw=[...new Set(norm(d.composition+' '+d.fn.join(' ')).match(/[а-яa-z]+/g)||[])].map(w=>[latin(w),sk(w,0)]);return d};
+const prep=d=>{d.id=d.id||++uid;d.nm=d.name.replace(/\s*-\s*unisex$/i,'');d.fam=d.families||[];d.fn=[...new Set(d.fam.map(gName))];d.kw=d.kw||'';d.nh=norm(d.nm+' '+d.kw+' '+(d.pr||(window.PRON&&PRON[d.nm])||''));d.hay=norm(d.nm+' | '+d.composition+' | '+d.fn.join(' ')+' | '+d.kw+' | '+d.number);d.nw=(norm(d.nm+' '+d.kw).match(/[a-zа-я0-9]+/g)||[]).map(w=>[latin(w),sk(w,0),sk(w,1),pk(w)]);d.nts=d.composition.split(',').map(x=>norm(x.trim())).filter(Boolean);d.cw=[...new Set(norm(d.composition+' '+d.fn.join(' ')).match(/[а-яa-z]+/g)||[])].map(w=>[latin(w),sk(w,0)]);return d};
 const cmpNo=(a,b)=>a.localeCompare(b,'en',{numeric:true});
 function place(d){/* порядок файла не меняется; новый аромат встаёт в свою категорию по номеру */
   DATA=DATA.filter(x=>x!==d);
@@ -455,10 +455,24 @@ const mixfix=t=>/[а-я]/.test(t)&&/[a-z]/.test(t)?t.replace(/[a-z]/g,c=>LK[c]||
 /* ноты, которые в составе записаны другим словом: «полынь» — это давана (вид полыни) */
 const NOTE_SYN=[[/^(полын|артемиз)/,['давана']]];
 const noteSyn=t=>{const m=NOTE_SYN.find(a=>a[0].test(t));return m?m[1].filter(x=>x!==t):[]};
+/* поиск «по буквам»: русский запрос превращаем в шаблон латиницы со всеми вариантами написания
+   («дж» → dj/j, «ш» → sh/ch/s …) и ищем в названии в любом месте и слитно: «джомалон» → Jo Malone; плюс те же буквы в русском чтении */
+const TR={а:'a|o|e|u',б:'b',в:'v|w',г:'g|h',д:'d',е:'e|ye|ie|i|a',ё:'yo|e|io',ж:'j|zh|g(?=[eiy])',з:'z|s',и:'i|y|ee|e|ie',й:'y|j|i',к:'k|c|ck|q|ch',л:'l',м:'m',н:'n',о:'o|a|u|au|eau|ou',п:'p',р:'r',с:'s|c|ss|z',т:'t|th',у:'u|oo|ou|w',ф:'f|ph',х:'h|kh|x|ch',ц:'c|ts|tz|z',ч:'ch|c|tch',ш:'sh|ch|s',щ:'sch|sh|shch',ъ:'',ы:'y|i|e',ь:'',э:'e|a|ae',ю:'yu|u|iu|ju|ew',я:'ya|ia|ja|a|ea'};
+const TR2={'дж':'dj|j','кс':'x|ks|cs','тч':'tch|ch'};
+function trAl(t){
+  if(t.length<2||isNum(t)||!/[а-я]/.test(t))return[];
+  const res=[new RegExp('()('+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','g')];
+  let out='';
+  for(let i=0;i<t.length;i++){const two=t.slice(i,i+2);let alt;
+    if(TR2[two]){alt=TR2[two];i++}else if(t[i] in TR)alt=TR[t[i]];else if(/[a-z0-9]/.test(t[i]))alt=t[i];else alt='';
+    if(!alt)continue;
+    out+=(out?"[\\s'’.-]?":'')+(/^[bdlmnprtzfv]$/.test(alt)?alt+'{1,2}':'(?:'+alt+')')}
+  if(out)res.push(new RegExp('()('+out+')','g'));
+  return res}
 function parse(q){const tok=[],neg=[],ex=[];
   norm(q).split(/[\s,;]+/).filter(Boolean).map(mixfix).forEach(t=>{
     if(t[0]==='-'){if(t.length>1)neg.push(rx(alias(t.slice(1))))}
-    else{const t0=t;t=alias(t);const n=isNum(t);tok.push({w:t,r:rx(t),s:n?'':sk(t),l:latin(t),k:n?'':pk(t),al:(t===t0?aliasPre(t).map(rx):[]).concat(noteSyn(t).map(rx))});if(n)ex.push(new RegExp('^['+(CY[t[0]]||t[0])+']'+t.slice(1)+'$'))}});
+    else{const t0=t;t=alias(t);const n=isNum(t);tok.push({w:t,r:rx(t),s:n?'':sk(t),l:latin(t),k:n?'':pk(t),al:(t===t0?aliasPre(t).map(rx):[]).concat(noteSyn(t).map(rx)).concat(trAl(t0)),cy:t0.length>=2&&!isNum(t0)&&/[а-я]/.test(t0)});if(n)ex.push(new RegExp('^['+(CY[t[0]]||t[0])+']'+t.slice(1)+'$'))}});
   return{tok,neg,ex}}
 const test=(r,s)=>{r.lastIndex=0;return r.test(s)};
 function hl(text,regs,extra=[]){
@@ -554,6 +568,8 @@ function render(){
     if((cat&&d.category!==cat)||(window.onlyNew&&!(window.CARDS&&(CARDS[d.category+'|'+d.number]||{}).new))||(typ&&d.type!==typ)||(gl.length&&!gl.every(f=>hasG(d,f)))||neg.some(r=>test(r,d.hay)))return;
     let s=0,nm=0;for(const t of tok){const [x,h]=tscore2(t,d,false);if(x===Infinity){s=Infinity;break}s+=x;nm|=h}
     if(s<Infinity)rows.push([s,i,d,nm||!tok.length?0:1])});
+  /* русский запрос «по буквам»: если есть точные совпадения по написанию — показываем только их, без «похожих по звучанию» */
+  if(rows.length&&tok.some(t=>t.cy)){const hit=rows.filter(r=>tok.every(t=>[t.r,...t.al].some(x=>test(x,r[2].nh)||test(x,r[2].hay))));if(hit.length)rows.splice(0,rows.length,...hit)}
   RELAX=false;
   if(!rows.length&&tok.length&&tok.every(t=>t.k)){/* ничего не нашлось — показываем самые похожие, а не пустую страницу */
     DATA.forEach((d,i)=>{
