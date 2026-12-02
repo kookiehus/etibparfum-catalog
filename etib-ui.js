@@ -69,7 +69,8 @@ if(list&&sf){
 var DK='etib-report-draft',KEEP=['r-t','r-name'];
 /* строки отчёта региона берутся у Добби: при каждом открытии отчёта сайт спрашивает его сервер (DOBBY+'/site/regions'),
    поэтому изменения в регионе видны сразу, откуда бы ни открыли сайт (Telegram, Safari, значок «Домой»).
-   Регион выбирают один раз в «Кто заполняет»; кнопка Добби «Открыть сайт отчёта» подставляет его сама (?reg=…).
+   Регион сайт узнаёт сам: по торговой точке (Добби присылает точки регионов) или по кнопке Добби «Открыть сайт
+   отчёта» (?reg=…). Выбирать руками — только если точка есть в двух регионах или Добби её ещё не знает.
    Регион не выбран — прежний вид формы. */
 var RID='etib-region-id',RL='etib-regions',RK='etib-region';
 /* сервер Добби (тот же, что у CRM); переехал — поменять здесь и в Content-Security-Policy страниц (connect-src) */
@@ -133,7 +134,7 @@ function refresh(){if(loading||typeof fetch!=='function')return loading;
  var api=DOBBY,ctl=typeof AbortController==='function'?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},6000);
  loading=fetch(api+'/site/regions',{cache:'no-store',credentials:'omit',signal:ctl?ctl.signal:undefined}).then(function(r){return r.ok?r.json():null})
   .then(function(d){if(d&&Array.isArray(d.regions)){var list=d.regions.filter(function(x){return x&&typeof x.id==='string'&&typeof x.city==='string'}).slice(0,200)
-   .map(function(x){var c=regClean(x);c.id=x.id;c.city=x.city.slice(0,60);return c});ls(RL,JSON.stringify({list:list,t:Date.now()}));relayout()}})
+   .map(function(x){var c=regClean(x);c.id=x.id;c.city=x.city.slice(0,60);c.points=strs(x.points,300,60);return c});ls(RL,JSON.stringify({list:list,t:Date.now()}));if(!autoRegion())relayout()}})
   .catch(function(){}).then(function(){clearTimeout(tm);loading=null});
  return loading}
 function today(){return new Date().toLocaleDateString('ru-RU')}
@@ -184,9 +185,25 @@ function regSelect(){var list=regions(),id=regionId();if(!list.length&&!id)retur
   +'<option value="">Не выбран — обычный отчёт</option>'
   +(id&&!known?'<option value="'+esc(id)+'" selected>'+(REG?'Регион из кнопки Добби':'Регион не найден — выберите заново')+'</option>':'')
   +list.map(function(o){return'<option value="'+esc(o.id)+'"'+(o.id===id?' selected':'')+'>'+esc(o.city)+'</option>'}).join('')
-  +'</select><small>Строки отчёта — как в чате региона, Добби присылает их сам</small></div>'}
+  +'</select><small class="rp-rh">'+esc(regHint())+'</small></div>'}
+function regHint(){var pt=root&&inp['r-t']?inp['r-t'].value:(cur()['r-t']||''),m=byPoint(pt),id=regionId();
+ if(FOUND&&m.some(function(r){return r.id===id}))return'Добби узнал регион по точке «'+FOUND+'»';
+ if(m.length>1)return'Такая точка есть в нескольких регионах — выбери свой';
+ return id?'Регион запомнен':'Добби узнает регион сам, когда впишешь торговую точку'}
+function pointList(){var seen={},out=[];regions().forEach(function(r){(r.points||[]).forEach(function(p){var k=pnorm(p);if(k&&!seen[k]){seen[k]=1;out.push(p)}})});
+ return out.length?'<datalist id="rp-pts">'+out.map(function(p){return'<option value="'+esc(p)+'">'}).join('')+'</datalist>':''}
+/* регион по торговой точке: «Окей», «окей », «ТЦ Окей» -> регион, где есть такая точка */
+function pnorm(x){return String(x||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/g,'')}
+function byPoint(name){var n=pnorm(name);if(n.length<2)return[];var list=regions();
+ var hit=function(eq){return list.filter(function(r){return(r.points||[]).some(function(p){var q=pnorm(p);return eq?q===n:q.length>=3&&n.length>=3&&(q.indexOf(n)>=0||n.indexOf(q)>=0)})})};
+ var ex=hit(true);return ex.length?ex:hit(false)}
+var FOUND='';/* регион узнан по точке: подсказка под полем «Регион» */
+function autoRegion(){var pt=root&&inp['r-t']?inp['r-t'].value:(cur()['r-t']||''),m=byPoint(pt);
+ FOUND=m.length===1||m.some(function(r){return r.id===regionId()})?pt.trim():'';
+ if(m.length!==1||m[0].id===regionId())return false;
+ ls(RID,m[0].id);relayout(true);return true}
 /* строки региона поменялись (выбрали регион, Добби прислал свежие) — форма собирается заново, числа остаются */
-function relayout(){var old=SIG;if(root)save();setup();if(SIG===old||!root)return;
+function relayout(force){var old=SIG;if(root)save();setup();if(!root||(SIG===old&&!force))return;
  var shown=!root.hidden,top=root.querySelector('.rp-body').scrollTop,a=document.activeElement,fk=a&&root.contains(a)?a.id:'';
  root.remove();root=null;inp={};build();fill();
  if(shown){root.hidden=false;root.querySelector('.rp-body').scrollTop=top;var el=fk&&document.getElementById(fk);if(el)el.focus()}}
@@ -197,11 +214,12 @@ function build(){
  F.forEach(function(f){
   if(f[0]==='h'){if(open)h+='</div>';h+='<div class="rp-h">'+f[1]+'</div><div class="rp-g">';open=true;if(f[1]==='Кто заполняет')h+=regSelect();return}
   var id=f[0],t=f[2]==='t';
-  h+='<div class="rp-f'+(f[5]?' '+f[5]:'')+'"><label for="rp-'+esc(id)+'">'+esc(f[1])+'</label><input id="rp-'+esc(id)+'" data-k="'+esc(id)+'" '+(t?'type="text" autocomplete="'+(f[3]||'off')+'"':'type="number" step="any" inputmode="decimal"')+' enterkeyhint="next"'+(f[6]?' placeholder="'+f[6]+'"':'')+'>'+(f[4]?'<small>'+f[4]+'</small>':'')+'</div>'});
- h+='</div></div></div><div class="rp-bar"><div class="rp-sum"></div><div class="rp-warn"></div><div class="rp-btns"><button type="button" class="main" data-a="copy">Скопировать отчёт</button><button type="button" data-a="clr">Очистить</button></div></div>';
+  h+='<div class="rp-f'+(f[5]?' '+f[5]:'')+'"><label for="rp-'+esc(id)+'">'+esc(f[1])+'</label><input id="rp-'+esc(id)+'" data-k="'+esc(id)+'" '+(t?'type="text" autocomplete="'+(f[3]||'off')+'"':'type="number" step="any" inputmode="decimal"')+' enterkeyhint="next"'+(f[6]?' placeholder="'+f[6]+'"':'')+(id==='r-t'?' list="rp-pts"':'')+'>'+(f[4]?'<small>'+f[4]+'</small>':'')+'</div>'});
+ h+='</div>'+pointList()+'</div></div><div class="rp-bar"><div class="rp-sum"></div><div class="rp-warn"></div><div class="rp-btns"><button type="button" class="main" data-a="copy">Скопировать отчёт</button><button type="button" data-a="clr">Очистить</button></div></div>';
  root.innerHTML=h;document.body.appendChild(root);
  IDS.forEach(function(id){var el=root.querySelector('[data-k="'+CSS.escape(id)+'"]');inp[id]=el;el.addEventListener('input',function(){calc();save()})});
  root.querySelector('.rp-x').onclick=close;
+ inp['r-t'].addEventListener('change',function(){if(!autoRegion()){var h=root.querySelector('.rp-rh');if(h)h.textContent=regHint()}});/* вписали точку — узнать регион */
  var sel=root.querySelector('#rp-reg');if(sel)sel.addEventListener('change',function(){ls(RID,sel.value||null);relayout()});
  root.querySelector('[data-a="copy"]').onclick=function(ev){var b=ev.currentTarget;if(REQ.some(function(x){return empty(x[0])})){calc();return}var t=text().text;
   function ok(m){b.textContent=m;setTimeout(function(){b.textContent='Скопировать отчёт'},1800)}
@@ -212,7 +230,7 @@ function build(){
 }
 function fill(){var c=cur();IDS.forEach(function(id){inp[id].value=c[id]!=null?c[id]:''});calc();
  var o=load();note(hasDraft()?'Черновик за сегодня'+(o&&o.t?' · '+o.t:''):'Черновик сохраняется сам')}
-function open(){if(!root)build();fill();root.hidden=false;document.documentElement.style.overflow='hidden';root.querySelector('.rp-body').scrollTop=0;refresh()}
+function open(){if(!root)build();fill();autoRegion();root.hidden=false;document.documentElement.style.overflow='hidden';root.querySelector('.rp-body').scrollTop=0;refresh()}
 function close(){if(!root||root.hidden)return;save();root.hidden=true;document.documentElement.style.overflow='';paintBar()}
 function paintBar(){var b=document.getElementById('rrep');if(!b)return;var d=hasDraft();
  b.textContent=d?'Продолжить итоговый отчёт · черновик':'Открыть итоговый отчёт';
