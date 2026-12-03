@@ -47,6 +47,13 @@
 .cardbtn{font-size:14px;white-space:nowrap;padding:8px 12px;background:color-mix(in srgb,var(--cc,#7a2e3f) 80%,#000)}
 .newtog{margin-top:8px}
 .newtog[aria-pressed="true"]{background:#8a5a12;color:#fff;border-color:#8a5a12}
+/* фирменный знак ETIB: монограмма на стене студии и подпись-тиснение на флаконе (попадает в скриншоты, выглядит как часть съёмки) */
+:root{--etib-wall:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1'%3E%3Ccircle cx='24' cy='24' r='9'/%3E%3Ccircle cx='72' cy='72' r='9'/%3E%3C/g%3E%3Cg fill='%23fff' font-family='Georgia,serif' font-size='11' text-anchor='middle'%3E%3Ctext x='24' y='28'%3EE%3C/text%3E%3Ctext x='72' y='76'%3EE%3C/text%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Cpath d='M72 20l3 4-3 4-3-4z'/%3E%3Cpath d='M24 68l3 4-3 4-3-4z'/%3E%3C/g%3E%3C/svg%3E");--etib-sig:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='40' viewBox='0 0 240 40'%3E%3Cg fill='%23fff'%3E%3Cpath d='M8 20h50' stroke='%23fff' stroke-width='1'/%3E%3Cpath d='M182 20h50' stroke='%23fff' stroke-width='1'/%3E%3Cpath d='M62 20l3-3 3 3-3 3z'/%3E%3Cpath d='M172 20l3-3 3 3-3 3z'/%3E%3Ctext x='120' y='25' text-anchor='middle' font-family='Arial,Helvetica,sans-serif' font-size='13' font-weight='700' letter-spacing='4'%3EETIB PARFUM%3C/text%3E%3C/g%3E%3C/svg%3E")}
+.art{isolation:isolate}
+.art::before{content:"";position:absolute;inset:0;z-index:2;background:var(--etib-wall) 0 0/80px 80px repeat;opacity:.06;pointer-events:none}
+.art::after,#dZoom::after,.nc-mid::after{content:"";position:absolute;left:12%;right:12%;bottom:14%;height:9%;z-index:3;background:var(--etib-sig) center/contain no-repeat;mix-blend-mode:overlay;opacity:.95;pointer-events:none}
+.nc-mid::after{left:auto;right:3%;width:42%;top:clamp(36px,10vw,64px);bottom:auto;height:clamp(16px,5vw,26px)}
+#dZoom::after{bottom:22%}
 /* защита фото: без «сохранить как», перетаскивания, долгого нажатия и печати */
 img,svg,.art,.nc-top,.nc-bt{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 @media print{body{display:none!important}}
