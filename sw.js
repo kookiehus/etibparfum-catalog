@@ -1,5 +1,5 @@
 /* ETIB: работа без сети. При наличии интернета страницы берутся свежие, без сети — из копии на телефоне. */
-const V='etib-v136';
+const V='etib-v137';
 const FILES=['./','index.html','catalog.html','sales.html','trainer.html','memo.html',
   'etib-ui.css','etib-ui.js','trainer-data.js','rabbit.js','pron.js','tips.js','cards.js','cards.css','card-ui.js','etib-dopamine.css','shop.jpg','staff.jpg','qr.jpg',
   'manifest.webmanifest','welcome-9x16.png','favicon.svg','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
@@ -14,6 +14,6 @@ self.addEventListener('fetch',e=>{
   const isImg=/\.(webp|png|jpe?g|svg|gif)$/i.test(new URL(r.url).pathname);
   e.respondWith(caches.open(V).then(c=>{
     if(!isImg)return fetch(r).then(res=>{if(res&&res.ok)c.put(r,res.clone());return res}).catch(()=>c.match(r,{ignoreSearch:true}).then(h=>h||Response.error()));
-    return c.match(r,{ignoreSearch:true}).then(hit=>{
+    return c.match(r).then(hit=>{
       const net=fetch(r).then(res=>{if(res&&res.ok)c.put(r,res.clone());return res}).catch(()=>hit||Response.error());
       return hit||net})}))});
