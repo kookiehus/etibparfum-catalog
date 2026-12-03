@@ -358,3 +358,4 @@ html body header.hd .mark.logo+div small{font:700 15px/1.2 var(--disp)!important
 #etibSplash .ld-word small{font:600 13px/1 var(--text);letter-spacing:.01em;margin-left:6px;vertical-align:3px}
 @keyframes ldhop{0%,60%,100%{transform:none}30%{transform:translateY(-14px) rotate(-10deg)}}
 @media (prefers-reduced-motion:reduce){#etibSplash .ld-blocks i{animation:none}}
+.dc-btl img{object-position:50% 100%}   /* все флаконы на одной линии */
