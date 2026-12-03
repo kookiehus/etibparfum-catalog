@@ -36,9 +36,10 @@ ${c.ok||!(typeof admin!=='undefined'&&admin)?'':'<p class="nc-dr">Чернови
     if(t.id==='dCard')$('dCard').close()},true);
 })();
 
-/* защита фото: нет «сохранить как», перетаскивания и печати; скриншот запретить нельзя — на фото водяной знак */
+/* защита фото: нет «сохранить как», копирования, перетаскивания и печати */
 (function(){const hit=e=>{const t=e.target;return t&&t.closest&&t.closest('img,svg,.art,.nc-top,.nc-bt,#dCard,#dZoom')};
   document.addEventListener('contextmenu',e=>{if(hit(e))e.preventDefault()},true);
   document.addEventListener('dragstart',e=>{if(hit(e))e.preventDefault()},true);
+  document.addEventListener('copy',e=>{const s=getSelection();if(s.rangeCount&&s.getRangeAt(0).cloneContents().querySelector('img'))e.preventDefault()},true);
   document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&/^[sp]$/i.test(e.key))e.preventDefault()},true);
 })();
