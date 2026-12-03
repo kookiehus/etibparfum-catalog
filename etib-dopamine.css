@@ -343,6 +343,18 @@ html body header.hd .mark.logo{width:auto;height:58px;aspect-ratio:960/1167;flex
 html body header.hd .mark.logo svg{width:100%;height:100%;display:block}
 html body header.hd h1.logo-h{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 html body header.hd .mark.logo+div small{font:700 15px/1.2 var(--disp)!important;letter-spacing:-.02em!important;color:var(--ink)!important;opacity:1}
-/* флаконы с отражением: крупнее, отражение уходит к низу студии */
-.dc-btl{padding-bottom:1%}
-.dc-btl img{height:100%;max-width:96%}
+/* флакон с коротким отражением: размер и место прежние, отражение на студии под ним */
+.dc-btl img{height:91.2%;translate:0 5.66%}
+
+/* ——— заставка при загрузке: как на клиентском сайте ——— */
+#etibSplash .ld-in{text-align:center;padding:24px}
+#etibSplash .ld-blocks{display:flex;gap:8px;justify-content:center;margin-bottom:22px}
+#etibSplash .ld-blocks i{width:30px;height:30px;border-radius:10px;animation:ldhop 1.1s cubic-bezier(.22,1,.36,1) infinite}
+#etibSplash .ld-blocks i:nth-child(1){background:#FF2E5B}
+#etibSplash .ld-blocks i:nth-child(2){background:#C6F03A;animation-delay:.12s;border-radius:50%}
+#etibSplash .ld-blocks i:nth-child(3){background:#B49BFF;animation-delay:.24s}
+#etibSplash .ld-blocks i:nth-child(4){background:#FF7A1F;animation-delay:.36s;border-radius:50%}
+#etibSplash .ld-word{font:900 26px/1 var(--disp);letter-spacing:-.04em;color:var(--ink)}
+#etibSplash .ld-word small{font:600 13px/1 var(--text);letter-spacing:.01em;margin-left:6px;vertical-align:3px}
+@keyframes ldhop{0%,60%,100%{transform:none}30%{transform:translateY(-14px) rotate(-10deg)}}
+@media (prefers-reduced-motion:reduce){#etibSplash .ld-blocks i{animation:none}}
