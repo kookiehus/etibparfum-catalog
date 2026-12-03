@@ -343,9 +343,8 @@ html body header.hd .mark.logo{width:auto;height:58px;aspect-ratio:960/1167;flex
 html body header.hd .mark.logo svg{width:100%;height:100%;display:block}
 html body header.hd h1.logo-h{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 html body header.hd .mark.logo+div small{font:700 15px/1.2 var(--disp)!important;letter-spacing:-.02em!important;color:var(--ink)!important;opacity:1}
-/* флаконы с отражением: крупнее, отражение уходит к низу студии */
-.dc-btl{padding-bottom:1%}
-.dc-btl img{height:100%;max-width:96%}
+/* флакон с коротким отражением: размер и место прежние, отражение на студии под ним */
+.dc-btl img{height:91.2%;translate:0 5.66%}
 
 /* ——— заставка при загрузке: как на клиентском сайте ——— */
 #etibSplash .ld-in{text-align:center;padding:24px}
